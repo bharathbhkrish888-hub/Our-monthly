@@ -1,12 +1,12 @@
 {
-  "name": "Our Monthly",
-  "short_name": "Our Monthly",
-  "description": "Our private monthly check-in",
+  "name": "BP19",
+  "short_name": "BP19",
+  "description": "Our private little space",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#FFF9F2",
+  "theme_color": "#FFF9F2",
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
