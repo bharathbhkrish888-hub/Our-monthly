@@ -1,0 +1,23 @@
+name: Monthly reminders
+on:
+  schedule:
+    - cron: "30 3 * * *"     # 9:00 AM India time, every day: check-in reminders
+    - cron: "*/30 * * * *"   # every 30 minutes: "your partner sealed" alerts
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Send a test notification"
+        type: boolean
+        default: false
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: reminders } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --omit=dev
+      - run: node send.mjs ${{ inputs.test && '--test' || (github.event.schedule == '*/30 * * * *' && '--sealed' || '') }}
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
