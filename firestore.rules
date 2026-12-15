@@ -10,27 +10,48 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
 
+    // A couple. The document id IS the secret invite code.
     match /couples/{cid} {
       allow read: if signedIn() && request.auth.uid in resource.data.members;
-      allow create: if signedIn() && request.resource.data.members == [request.auth.uid];
-      // members can change settings (check-in day, dates done) but not the member list
-      allow update: if (signedIn() && request.auth.uid in resource.data.members
-                        && request.resource.data.members == resource.data.members)
-                    // or: the second person joins with the code
-                    || (signedIn() && resource.data.members.size() == 1
-                        && !(request.auth.uid in resource.data.members)
-                        && request.resource.data.members == resource.data.members.concat([request.auth.uid])
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'names']));
 
-      // Monthly check-in: "s_<uid>" marks who has sealed
+      allow create: if signedIn()
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.keys().hasOnly(['members', 'names', 'reviewDay', 'createdAt'])
+        && request.resource.data.reviewDay is int
+        && request.resource.data.reviewDay >= 1 && request.resource.data.reviewDay <= 28;
+
+      allow update: if
+        // a member changing the check-in day, names, pet name or the date ideas they did
+        (signedIn() && request.auth.uid in resource.data.members
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reviewDay', 'names', 'datesDone', 'petName'])
+          && request.resource.data.reviewDay is int
+          && request.resource.data.reviewDay >= 1 && request.resource.data.reviewDay <= 28
+          && (!('petName' in request.resource.data)
+              || (request.resource.data.petName is string && request.resource.data.petName.size() <= 14)))
+        ||
+        // the second person joining with the code (only while there is a free seat)
+        (signedIn() && !(request.auth.uid in resource.data.members)
+          && resource.data.members.size() == 1
+          && request.resource.data.members.size() == 2
+          && request.resource.data.members[0] == resource.data.members[0]
+          && request.resource.data.members[1] == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'names']));
+
+      // Per-month "who has sealed" markers (s_<uid>). The reminder job adds n_<uid> with admin rights.
       match /months/{ym} {
         allow read: if member(cid);
-        allow create, update: if member(cid)
-          && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly(['s_' + request.auth.uid]);
+        allow create: if member(cid)
+          && request.resource.data.keys().hasOnly(['s_' + request.auth.uid]);
+        allow update: if member(cid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['s_' + request.auth.uid])
+          && !(('s_' + request.auth.uid) in resource.data);
+        allow delete: if false;
 
-        // Entries are hidden from the partner until BOTH have sealed, and can never be edited
+        // Check-in answers: your own always; your partner's only once BOTH have sealed. Never editable or deletable.
         match /entries/{uid} {
-          allow create: if member(cid) && request.auth.uid == uid && request.resource.data.authorUid == uid;
+          allow create: if member(cid) && request.auth.uid == uid
+            && request.resource.data.authorUid == uid
+            && request.resource.data.keys().hasOnly(['liked', 'change', 'improve', 'affected', 'mood', 'tracker', 'photos', 'authorUid', 'submittedAt']);
           allow read: if member(cid) && (request.auth.uid == uid
             || (couple(cid).members.size() == 2
                 && ('s_' + couple(cid).members[0]) in get(/databases/$(database)/documents/couples/$(cid)/months/$(ym)).data
@@ -43,10 +64,15 @@ service cloud.firestore {
         allow create: if member(cid) && request.resource.data.ownerUid == request.auth.uid;
         allow update, delete: if member(cid) && resource.data.ownerUid == request.auth.uid;
       }
+
+      // Chat
       match /notes/{nid} {
         allow read: if member(cid);
-        allow create: if member(cid) && request.resource.data.from == request.auth.uid;
+        allow create: if member(cid) && request.resource.data.from == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() <= 500;
       }
+
+      // Snaps
       match /memories/{mid} {
         allow read: if member(cid);
         // partners can only react to or save a snap, never rewrite it
@@ -60,11 +86,14 @@ service cloud.firestore {
           allow delete: if member(cid) && resource.data.from == request.auth.uid;
         }
       }
+
+      // Bucket list
       match /bucket/{bid} {
         allow read, delete: if member(cid);
         allow update: if member(cid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneOn']);
-        allow create: if member(cid) && request.resource.data.by == request.auth.uid;
+        allow create: if member(cid) && request.resource.data.by == request.auth.uid
+          && request.resource.data.title is string && request.resource.data.title.size() <= 80;
       }
     }
   }
