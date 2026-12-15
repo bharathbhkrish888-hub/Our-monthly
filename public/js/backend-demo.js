@@ -1,21 +1,21 @@
 // Offline demo backend: same API as backend-firebase.js, stored in localStorage.
 // Used with ?demo=1 so the screens can be previewed without Firebase.
-const KEY = "ourmonthly-demo-v1";
+const KEY = "bp19-demo-v1";
 const ME = { uid: "u_me", name: "You", photo: "" };
 const PARTNER = { uid: "u_partner", name: "Your Love" };
 let st = null;
 try { st = JSON.parse(localStorage.getItem(KEY) || "null"); } catch {}
-if (!st) st = { signedIn: false, couple: null, months: {}, entries: {}, goals: [], notes: [], memories: [], fulls: {} };
-st.memories ??= []; st.fulls ??= {};
+if (!st) st = { signedIn: false, couple: null, months: {}, entries: {}, goals: [], notes: [], memories: [], fulls: {}, bucket: [] };
+st.memories ??= []; st.fulls ??= {}; st.bucket ??= [];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
-const subs = { auth: [], couple: [], months: [], goals: [], notes: [], memories: [] };
+const subs = { auth: [], couple: [], months: [], goals: [], notes: [], memories: [], bucket: [] };
 const fire = (k) => subs[k].forEach((f) => f());
 const sub = (k, f) => { subs[k].push(f); setTimeout(f, 0); return () => (subs[k] = subs[k].filter((x) => x !== f)); };
 
 export async function init() {}
 export function onAuth(cb) { return sub("auth", () => cb(st.signedIn ? ME : null)); }
 export async function signIn() { st.signedIn = true; save(); fire("auth"); }
-export async function logout() { st = { signedIn: false, couple: null, months: {}, entries: {}, goals: [], notes: [], memories: [], fulls: {} }; save(); fire("auth"); }
+export async function logout() { st = { signedIn: false, couple: null, months: {}, entries: {}, goals: [], notes: [], memories: [], fulls: {}, bucket: [] }; save(); fire("auth"); }
 export async function getUserDoc() { return st.couple ? { coupleId: st.couple.id } : null; }
 export async function saveUser() {}
 export async function createCouple() {
@@ -59,6 +59,13 @@ export async function getFull(cid, id) { return st.fulls[id] || null; }
 export async function deleteMemory(cid, id) { st.memories = st.memories.filter((m) => m.id !== id); delete st.fulls[id]; save(); fire("memories"); }
 export async function pushStatus() { return "default"; }
 export async function enablePush() { return { ok: true }; }
+
+export const subscribeBucket = (cid, cb) => sub("bucket", () => cb(JSON.parse(JSON.stringify(st.bucket))));
+export async function addDream(cid, uid, d) { st.bucket.push({ id: "b" + Date.now(), by: uid, title: d.title, cat: d.cat || "", done: false, doneOn: "", at: Date.now() }); save(); fire("bucket"); }
+export async function setDreamDone(cid, id, on, date) { const d = st.bucket.find((x) => x.id === id); if (d) { d.done = !!on; d.doneOn = on ? date : ""; save(); fire("bucket"); } }
+export async function deleteDream(cid, id) { st.bucket = st.bucket.filter((x) => x.id !== id); save(); fire("bucket"); }
+export async function markDateDone(cid, ideaId, date) { st.couple.datesDone = { ...(st.couple.datesDone || {}), [ideaId]: date }; save(); fire("couple"); }
+export async function unmarkDateDone(cid, ideaId) { if (st.couple.datesDone) delete st.couple.datesDone[ideaId]; save(); fire("couple"); }
 
 // ---- demo-only helpers ----
 export const demo = {

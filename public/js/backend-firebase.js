@@ -139,3 +139,16 @@ export async function deleteMemory(cid, id) {
 export const setReaction = (cid, id, uid, emoji) =>
   updateDoc(doc(db, "couples", cid, "memories", id), { ["reactions." + uid]: emoji ? emoji : deleteField() });
 export const saveMemory = (cid, id) => updateDoc(doc(db, "couples", cid, "memories", id), { saved: true });
+
+// ---- Bucket list (shared dreams) ----
+export function subscribeBucket(cid, cb) {
+  const q = query(collection(db, "couples", cid, "bucket"), orderBy("createdAt", "asc"), limit(200));
+  return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data(), at: d.data().createdAt?.toMillis?.() || Date.now() }))), (e) => console.error(e));
+}
+export const addDream = (cid, uid, d) => addDoc(collection(db, "couples", cid, "bucket"), { by: uid, title: d.title, cat: d.cat || "", done: false, doneOn: "", createdAt: serverTimestamp() });
+export const setDreamDone = (cid, id, on, date) => updateDoc(doc(db, "couples", cid, "bucket", id), { done: !!on, doneOn: on ? date : "" });
+export const deleteDream = (cid, id) => deleteDoc(doc(db, "couples", cid, "bucket", id));
+
+// ---- Date ideas we've done (stored on the couple document) ----
+export const markDateDone = (cid, ideaId, date) => updateDoc(doc(db, "couples", cid), { ["datesDone." + ideaId]: date });
+export const unmarkDateDone = (cid, ideaId) => updateDoc(doc(db, "couples", cid), { ["datesDone." + ideaId]: deleteField() });

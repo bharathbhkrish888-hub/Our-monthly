@@ -11,5 +11,8 @@ export const firebaseConfig = {
 // Web Push public key (VAPID)
 export const VAPID_KEY = "BCstjDE9DGWQ8Qrqkfdv3V8pxP9HOYmeHLAU1JNAC1KwwVp5vBw2rOPpxfafDQ8Ci8LtctoUtnSsVqFuBZq33HY";
 
-export const APP_NAME = "Our Monthly";
+export const APP_NAME = "BP19";
+
+// Together since 19 March 2025, 12:12 AM India time
+export const TOGETHER_SINCE = { y: 2025, m: 3, d: 19, h: 0, min: 12 };
 export const FB_VERSION = "10.14.1";
